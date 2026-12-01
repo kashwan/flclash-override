@@ -39,15 +39,30 @@ FLClash 的应用级 DNS 覆写优先级高于脚本生成的配置，因此不�
 - 国外域名解析为 `198.18.x.x`，`baidu.com`、`time.windows.com` 等返回真实 IP。
 - `nameserver` 包含 `https://8.8.8.8/dns-query#🛰 自选节点`。
 - 打开 `ipleak.net`、`dnsleaktest.com`，确认没有出现本地运营商 DNS。
+- 在 Play 商店下载/更新应用能正常开始并完成。
 
 ## 策略组与规则
 
 脚本会整体替换订阅自带的 `proxy-groups` 和 `rules`，节点通过 `include-all`
-自动吸收，不写死节点名。规则顺序：私有地址 → 广告 → AI → 流媒体 → Telegram →
-国内域名/IP → `MATCH` 走 `🛰 自选节点`。
+自动吸收，不写死节点名。规则顺序：私有地址 → Google Play 下载 → 广告 → AI →
+流媒体 → Telegram → 国内域名/IP → `MATCH` 走 `🛰 自选节点`。
+
+### Google Play 下载
+
+Android 上的 Play 服务先用 `services.googleapis.cn` 申请下载地址，再连接
+`*.xn--ngstr-lra8j.com`、`gvt*.com` 等 CDN 拉取安装包。`services.googleapis.cn`
+是 `.cn` 域名，会命中 `cn_domain` 被判为直连；CDN 域名不在国内规则集里，默认走代理。
+结果就是「国内出口拿地址、国外出口下载」，CDN 拒绝来自其他出口的连接，下载一直停在
+等待中。
+
+脚本因此把整条下载链路固定到同一个出口（`🛰 自选节点`），并把这些规则排在国内、
+广告规则之前；同时在 DNS 层把这条链路设为 fake-ip（国内域名仍返回真实 IP），
+保证按域名命中规则、不依赖嗅探结果。不要把它们挪到 `RULE-SET,cn_domain` 之后，
+也不要单独改成 `DIRECT`：申请地址和下载文件必须同进同出，否则问题会复现。
 
 ## 说明
 
 - 规则集来自 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)。
 - 规则集默认通过 `🛰 自选节点` 下载；若 GitHub 下载失败，请先确认已选中可用节点。
+- 脚本会移除订阅自带的 `fallback` / `fallback-filter`：`nameserver` 已是指定代理出口的加密 DNS，重复的 fallback 只会让每次解析多等一路结果，还可能把明文 DNS 引回来。
 - 原始 YAML 覆写版见 [clash-verge-rev-override](https://github.com/kashwan/clash-verge-rev-override)。
