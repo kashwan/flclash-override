@@ -38,6 +38,7 @@ FLClash 的应用级 DNS 覆写优先级高于脚本生成的配置，因此不�
 
 - 国外域名解析为 `198.18.x.x`，`baidu.com`、`time.windows.com` 等返回真实 IP。
 - `nameserver` 包含 `https://8.8.8.8/dns-query#🛰 自选节点`。
+- `nameserver-policy` 只有 `rule-set:cn_domain,private_domain` 一项，`hosts` 为空对象（订阅自带的策略和 hosts 已被替换/清空）。
 - 打开 `ipleak.net`、`dnsleaktest.com`，确认没有出现本地运营商 DNS。
 - 在 Play 商店下载/更新应用能正常开始并完成。
 
@@ -64,5 +65,5 @@ Android 上的 Play 服务先用 `services.googleapis.cn` 申请下载地址，�
 
 - 规则集来自 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)。
 - 规则集默认通过 `🛰 自选节点` 下载；若 GitHub 下载失败，请先确认已选中可用节点。
-- 脚本会移除订阅自带的 `fallback` / `fallback-filter`：`nameserver` 已是指定代理出口的加密 DNS，重复的 fallback 只会让每次解析多等一路结果，还可能把明文 DNS 引回来。
+- 脚本会移除订阅自带的 `fallback` / `fallback-filter`，并用本脚本的 `nameserver-policy` 整体替换订阅策略，同时清空顶层 `hosts`：`nameserver` 已是指定代理出口的加密 DNS，重复的 fallback 只会让每次解析多等一路结果；保留订阅的策略或 hosts 还可能让国内域名或特定域名绕过本脚本的 DNS。
 - 原始 YAML 覆写版见 [clash-verge-rev-override](https://github.com/kashwan/clash-verge-rev-override)。

@@ -215,13 +215,12 @@ const main = (config) => {
       ? config['rule-providers']
       : {};
 
+  // 不要在 nameserver-policy 上合并旧订阅：mihomo 对 rule-set 策略按顺序
+  // 首个匹配生效，订阅的 rule-set:cn_domain 会先于本配置命中，可能把国内
+  // 域名交给订阅指定的 DNS。这里整体替换，只保留本配置的策略。
   const mergedDns = {
     ...oldDns,
     ...dns,
-    'nameserver-policy': {
-      ...(oldDns['nameserver-policy'] || {}),
-      ...dns['nameserver-policy'],
-    },
   };
 
   // 订阅自带的 fallback 会与 nameserver 并行查询，拖慢解析，且可能把明文 DNS
@@ -232,6 +231,8 @@ const main = (config) => {
   return {
     ...config,
     ipv6: false,
+    // 清空订阅顶层 hosts，避免用固定 IP 映射绕过 DNS 策略
+    hosts: {},
     dns: mergedDns,
     sniffer,
     'rule-providers': {
