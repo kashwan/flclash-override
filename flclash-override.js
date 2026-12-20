@@ -59,13 +59,11 @@ const fakeIpFilter = [
   'DOMAIN-SUFFIX,gvt1.com,fake-ip',
   'DOMAIN-SUFFIX,gvt2.com,fake-ip',
   'DOMAIN-SUFFIX,gvt3.com,fake-ip',
+  // private_domain 含 +.lan / +.local / +.localhost / +.home.arpa 等，一条覆盖
   'RULE-SET,private_domain,real-ip',
   'RULE-SET,cn_domain,real-ip',
-  'DOMAIN-SUFFIX,lan,real-ip',
-  'DOMAIN-SUFFIX,local,real-ip',
-  'DOMAIN-SUFFIX,localhost,real-ip',
-  'DOMAIN-SUFFIX,home.arpa,real-ip',
   'DOMAIN,localhost.ptlogin2.qq.com,real-ip',
+  // 用 REGEX 而不是 DOMAIN-SUFFIX 通配：通配符只匹配单个标签，匹配不到三层以上的域名
   'DOMAIN-REGEX,^time\\..+\\.(com|gov)$,real-ip',
   'DOMAIN-REGEX,^ntp\\..+\\.com$,real-ip',
   'DOMAIN-SUFFIX,ntp.org,real-ip',
@@ -98,7 +96,13 @@ const dns = {
     'https://doh.pub/dns-query',
   ],
   'nameserver-policy': {
-    'rule-set:cn_domain,private_domain': [
+    // 私有域名（.lan / .local / 路由器后台）走系统 DNS：公共 DoH 查不到局域网域名，
+    // 会直接 NXDOMAIN。对象里靠前的一条先命中，所以 private_domain 放在
+    // cn_domain 前面（两者都含 localhost.weixin.qq.com 之类的条目）。
+    // 若局域网域名仍解析失败（如系统 DNS 只剩 TUN 自己的地址），改成：
+    //   'rule-set:private_domain': 'dhcp://以太网'
+    'rule-set:private_domain': 'system',
+    'rule-set:cn_domain': [
       'https://dns.alidns.com/dns-query',
       'https://doh.pub/dns-query',
     ],
@@ -107,6 +111,12 @@ const dns = {
     `https://8.8.8.8/dns-query#${GROUP.select}`,
     `https://1.1.1.1/dns-query#${GROUP.select}`,
   ],
+  // 下面几项逐键覆盖：dns 只替换写到的键，订阅自带的同名键会残留并继续生效
+  'respect-rules': false,
+  'proxy-server-nameserver-policy': {},
+  'direct-nameserver-follow-policy': false,
+  listen: '',
+  'use-system-hosts': true,
 };
 
 const sniffer = {
@@ -134,6 +144,7 @@ const proxyGroups = [
     lazy: true,
     'max-failed-times': 3,
     'expected-status': 204,
+    'empty-fallback': 'DIRECT',
   },
   {
     name: GROUP.select,
@@ -209,9 +220,14 @@ const main = (config) => {
     throw new Error('profile is not an object');
   }
 
-  const oldDns = config.dns && typeof config.dns === 'object' ? config.dns : {};
+  const oldDns =
+    config.dns && typeof config.dns === 'object' && !Array.isArray(config.dns)
+      ? config.dns
+      : {};
   const oldRuleProviders =
-    config['rule-providers'] && typeof config['rule-providers'] === 'object'
+    config['rule-providers'] &&
+    typeof config['rule-providers'] === 'object' &&
+    !Array.isArray(config['rule-providers'])
       ? config['rule-providers']
       : {};
 

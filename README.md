@@ -6,7 +6,7 @@
 
 功能：防 DNS 泄露、Fake-IP、域名嗅探、国内外分流、AI / 流媒体 / Telegram 分流、广告拦截。
 
-## 订阅链接
+## 脚本链接
 
 本项目提供的是 FLClash 扩展脚本，可直接把下面的脚本地址当作远程脚本链接导入：
 
@@ -18,7 +18,7 @@
 
 1. 打开 FLClash，进入 `配置`，选择要套用的订阅配置。
 2. 进入该配置的 `扩展` → `扩展脚本`，选择 `前往配置脚本`。
-3. 新增脚本后选择 `导入 URL`，填入上面的订阅链接或国内加速链接；也可以直接粘贴 `flclash-override.js` 的全部内容。
+3. 新增脚本后选择 `导入 URL`，填入上面的脚本链接或国内加速链接；也可以直接粘贴 `flclash-override.js` 的全部内容。
 4. 回到配置页，对要添加覆写的订阅右键选择扩展，扩展脚本选择刚才添加的flclash-override，点击立即应用
 
 ## 使用前提
@@ -36,9 +36,10 @@ FLClash 的应用级 DNS 覆写优先级高于脚本生成的配置，因此不�
 
 脚本生效后，在连接/日志里确认：
 
-- 国外域名解析为 `198.18.x.x`，`baidu.com`、`time.windows.com` 等返回真实 IP。
+- 国外域名解析为 `198.18.x.x`，`baidu.com`、`time.windows.com` 等返回真实 IP，局域网域名（如路由器后台）能解析。
 - `nameserver` 包含 `https://8.8.8.8/dns-query#🛰 自选节点`。
-- `nameserver-policy` 只有 `rule-set:cn_domain,private_domain` 一项，`hosts` 为空对象（订阅自带的策略和 hosts 已被替换/清空）。
+- `nameserver-policy` 只有两项：`rule-set:private_domain` → `system`，`rule-set:cn_domain` → 国内 DoH；`hosts` 为空对象（订阅自带的策略和 hosts 已被替换/清空）。
+- `fake-ip-filter-mode` 为 `rule`，`fake-ip-filter` 末条为 `MATCH,fake-ip`。
 - 打开 `ipleak.net`、`dnsleaktest.com`，确认没有出现本地运营商 DNS。
 - 在 Play 商店下载/更新应用能正常开始并完成。
 
@@ -65,5 +66,8 @@ Android 上的 Play 服务先用 `services.googleapis.cn` 申请下载地址，�
 
 - 规则集来自 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)。
 - 规则集默认通过 `🛰 自选节点` 下载；若 GitHub 下载失败，请先确认已选中可用节点。
-- 脚本会移除订阅自带的 `fallback` / `fallback-filter`，并用本脚本的 `nameserver-policy` 整体替换订阅策略，同时清空顶层 `hosts`：`nameserver` 已是指定代理出口的加密 DNS，重复的 fallback 只会让每次解析多等一路结果；保留订阅的策略或 hosts 还可能让国内域名或特定域名绕过本脚本的 DNS。
+- 脚本会移除订阅自带的 `fallback` / `fallback-filter`，并用本脚本的 `nameserver-policy` 覆盖订阅策略，同时清空顶层 `hosts`：`nameserver` 已是指定代理出口的加密 DNS，重复的 fallback 只会让每次解析多等一路结果；保留订阅的策略或 hosts 还可能让国内域名或特定域名绕过本脚本的 DNS。
+- `dns` 是逐键覆盖（`{...oldDns, ...dns}`），订阅自带而脚本未写到的键会保留。脚本因此显式关掉了几个有影响的键：`respect-rules: false`、`proxy-server-nameserver-policy: {}`、`direct-nameserver-follow-policy: false`、`listen: ""`、`use-system-hosts: true`。
+- 私有域名（`.lan` / `.local` / 路由器后台）走系统 DNS：公共 DoH 查不到局域网域名。若局域网域名仍解析失败（如系统 DNS 只剩 TUN 自己的地址），把 `nameserver-policy` 里的 `'rule-set:private_domain'` 改成 `'dhcp://以太网'`（网卡名按实际填）。
+- **IP 规则只对直连 IP 生效**：fake-ip 下域名的连接命中映射后 `DstIP` 被清空，而 IP 规则带 `no-resolve`，`cn_ip` / `ads_ip` 不会对域名流量做二次解析。
 - 原始 YAML 覆写版见 [clash-verge-rev-override](https://github.com/kashwan/clash-verge-rev-override)。
